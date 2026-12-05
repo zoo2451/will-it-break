@@ -70,3 +70,17 @@ Added a Features section (save/load designs and a peak force envelope), an expec
 
 **Summary:** Student confirmed the color thresholds and the two features. Wrote a short app overview and proposed 5 build stages (mockup, Build mode drawing, solver and details panel, Test mode run, validation and polish), each with checks, plus the two features afterward. No code written and the spec not changed yet, waiting for the student to adjust the stages.
 **Files changed:** prompts.md
+
+## 2026-12-04 20:50
+**Prompt:**
+> Combine stages 3 and 4. And lets do it build and commit
+
+**Summary:** Merged Stages 3 and 4 into "Stage 3: Solver and Test mode" (4 stages total). Added the overview to the top of spec.md and the stages under Build stages, then committed and pushed the spec. Built Stage 1 only, a static mockup in index.html:
+- Build/Test toggle
+- SVG drawing in feet with the 1 ft grid, deck joints, pin and roller, and a sample truss in every color band with a legend
+- a member preview showing its length and cost
+- the tools, design check, cost, test controls, failure report, and scoreboard
+- a closed details panel with dummy tables
+
+All numbers are placeholders, and the only script switches between modes. Checked screenshots of desktop Build mode, desktop Test mode, and a 390 px phone width; fixed the phone overflow, a label overlap, a cut-off vehicle dropdown, and small arrowheads.
+**Files changed:** spec.md, index.html, prompts.md
