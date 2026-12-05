@@ -1,40 +1,172 @@
-# Will It Break? Spec (first draft)
+# Will It Break? Spec
 
 ## Purpose
-A truss bridge design game. The user designs a truss bridge across a 60 ft gap, then drives vehicles across it, from a small car up to a fire engine, and watches the members light up as they approach capacity. The goal is the cheapest bridge that carries every vehicle. For civil engineering students learning how trusses carry load.
+A truss bridge design game. The user designs a truss bridge across a 60 ft gap, then drives vehicles across it, from a small car up to a fire engine, and watches the members light up as they approach capacity. The goal is the cheapest bridge that carries every vehicle. It is for civil engineering students learning how trusses carry load, who know the method of joints but want to see how a design choice changes the member forces.
 
 ## Inputs
-- Build mode: the user places joints on a 1 ft grid and connects them with members. A hint on screen says what the next click will do.
-- Fixed site: deck joints every 10 ft from x = 0 to x = 60 ft, a pin at x = 0, a roller at x = 60. These can't be moved or deleted.
-- Test mode: the user picks a vehicle and drives it across.
 
-Vehicles (axle loads in lb, distances in ft back from the front axle):
+### Site (fixed)
+- Deck joints every 10 ft at x = 0, 10, 20, 30, 40, 50, 60 ft, y = 0 ft.
+- A pin at x = 0 ft and a roller at x = 60 ft.
+- The deck joints and supports can't be moved or deleted.
 
-| Vehicle | Axles |
-|---|---|
-| Car | 2,000 at 0 ft; 2,000 at 10 ft |
-| Loaded dump truck | 12,000 at 0 ft; 17,000 at 14 ft; 17,000 at 18.5 ft |
-| Semi (AASHTO HS20) | 8,000 at 0 ft; 32,000 at 14 ft; 32,000 at 28 ft |
-| Fire engine | 20,000 at 0 ft; 27,000 at 17 ft; 27,000 at 21.5 ft |
+### Build mode
+| Input | Control | Units / allowed values |
+|---|---|---|
+| Joint | Click an empty grid point | Snaps to a 1 ft grid; x from 0 to 60 ft, y from -20 to +20 ft |
+| Member | Click a joint, then a second joint | Straight line between two joints |
+| Delete | Delete tool, then click a joint or member | Deck joints can't be deleted; deleting a joint deletes its members |
+| Undo | Button or Ctrl+Z | Undoes the last add or delete |
+| Clear | Button, with a confirm | Removes everything except the deck joints and supports |
+| Sample Pratt truss | Button | Loads the validation truss below |
+
+A hint above the drawing always says what the next click will do, for example "Click a second joint to finish the member" or "Click an empty grid point to add a joint".
+
+Rules while drawing:
+- Only one joint per grid point. Clicking an existing joint selects it instead of adding a new one.
+- No duplicate members (two members between the same two joints). The second one is refused with a message.
+- No zero-length members. Clicking the same joint twice cancels the member.
+- Members can cross without a joint. They don't connect where they cross.
+
+### Test mode
+| Input | Control | Units / allowed values |
+|---|---|---|
+| Vehicle | Dropdown | Car, Loaded dump truck, Semi, Fire engine; default Car |
+| Play / Pause | Button | |
+| Step | Button | Moves the vehicle one 0.5 ft step |
+| Speed | Slider | 0.5x to 4x, default 1x |
+| Reset | Button | Puts the vehicle back at the start |
+
+The drawing tools are hidden in Test mode. Test mode is only available when the truss is stable (see Calculations).
+
+### Vehicles
+Axle loads in lb; distances in ft back from the front axle.
+
+| Vehicle | Axles | Length (front to rear axle) |
+|---|---|---|
+| Car | 2,000 at 0 ft; 2,000 at 10 ft | 10 ft |
+| Loaded dump truck | 12,000 at 0 ft; 17,000 at 14 ft; 17,000 at 18.5 ft | 18.5 ft |
+| Semi (AASHTO HS20) | 8,000 at 0 ft; 32,000 at 14 ft; 32,000 at 28 ft | 28 ft |
+| Fire engine | 20,000 at 0 ft; 27,000 at 17 ft; 27,000 at 21.5 ft | 21.5 ft |
 
 ## Calculations
-- Method of joints, written as one linear system: at every joint, sum Fx = 0 and sum Fy = 0. Unknowns are the member forces (lb, tension positive) and the three support reactions (pin: Rx, Ry; roller: Ry).
-- Stability: the truss needs m + 3 = 2j (m = members, j = joints) and a system that isn't nearly singular. Otherwise show a message instead of numbers.
-- Axle loads: each axle load P (lb) at position x (ft) is split between the deck joints on either side of it, with the nearer joint taking more: the joint at x_left gets P(x_right - x)/10 and the joint at x_right gets P(x - x_left)/10.
-- Capacity: 90,000 lb tension, 75,000 lb compression. Ratio = |force| / capacity.
-- Cost: $100 per ft of member + $500 per joint.
+
+### Conventions and constants
+- Origin at the pin (x = 0 ft, y = 0 ft). x is positive to the right and y is positive up. Lengths in ft.
+- Member force F (lb): tension positive, compression negative.
+- Applied loads act downward.
+- Constants (named constants at the top of the script):
+  - `TENSION_CAPACITY = 90000` lb
+  - `COMPRESSION_CAPACITY = 75000` lb
+  - `COST_PER_FT = 100` $/ft of member
+  - `COST_PER_JOINT = 500` $/joint
+  - `PANEL = 10` ft (deck joint spacing)
+  - `SPAN = 60` ft
+  - `STEP = 0.5` ft (vehicle step)
+  - `PIVOT_TOL = 1e-9` (relative singularity tolerance)
+
+### Member geometry
+For a member from joint i (x_i, y_i) to joint k (x_k, y_k):
+- Length L = √((x_k - x_i)² + (y_k - y_i)²) (ft)
+- Direction cosines away from joint i: c = (x_k - x_i)/L, s = (y_k - y_i)/L (unitless)
+
+### Method of joints as one linear system
+- Unknowns (lb): the m member forces, plus the pin reactions Rx and Ry at x = 0 and the roller reaction Ry at x = 60. That is m + 3 unknowns.
+- Equations: at each of the j joints, ΣFx = 0 and ΣFy = 0, for 2j equations. Write them as A·u = b, where:
+  - A member's force at joint i enters the x row with coefficient c and the y row with coefficient s, using the cosines that point away from joint i, so tension pulls on the joint.
+  - Each reaction has coefficient 1 in its joint's x or y row.
+  - b = minus the applied load at each joint. For a downward load P on joint i, the y row gets b = +P.
+- Solve by Gaussian elimination with partial pivoting.
+
+### Stability check
+Run this before solving and every time the design changes. Show the first message that applies; Test mode stays disabled until the truss passes.
+
+| Condition | Message |
+|---|---|
+| A deck joint has no members | "Deck joint at x = __ ft has no members." |
+| Any other joint has fewer than 2 members | "Joint at (__, __) ft needs at least 2 members." |
+| m + 3 < 2j | "Unstable: add __ more member(s)." |
+| m + 3 > 2j | "Too many members for this solver: remove __ member(s)." |
+| m + 3 = 2j, but during elimination some pivot is smaller than PIVOT_TOL × the largest entry in A | "Unstable: part of the truss can move. Check for a panel without a diagonal." |
+
+The last check catches mechanisms that pass the count, for example three joints in a straight line held only by those two members.
+
+### Axle loads to deck joints
+For an axle load P (lb) at position x (ft):
+- If x < 0 or x > 60 ft, the axle is off the bridge and adds no load.
+- If x is exactly on a deck joint, that joint takes all of P.
+- Otherwise, with deck joints at x_L and x_R = x_L + 10 on either side, the joint at x_L gets P·(x_R - x)/10 and the joint at x_R gets P·(x - x_L)/10.
+- Loads from several axles on the same joint add.
+
+### Moving the vehicle
+- The vehicle drives left to right. Front axle position x_f (ft); each axle is at x_f minus its distance back from the front axle.
+- The run starts with x_f = 0 ft and moves in 0.5 ft steps until the rear axle passes x = 60 ft (x_f = 60 + vehicle length).
+- At each step: compute the joint loads, solve, and check every member.
+- A vehicle is **carried** if no member exceeds capacity at any step. At the first step where a member exceeds capacity, the vehicle stops and the run fails.
+
+### Capacity and colors
+- Ratio r = F / 90,000 for tension (F > 0) and r = |F| / 75,000 for compression (F < 0). Unitless.
+- A member passes when r ≤ 1.0, so exactly 1.0 passes.
+- Colors:
+
+| Ratio | Color |
+|---|---|
+| r < 0.7 | Green |
+| 0.7 ≤ r < 0.9 | Yellow |
+| 0.9 ≤ r ≤ 1.0 | Red |
+| r > 1.0 | Black (failed) |
+
+### Cost
+- Total cost ($) = 100 × (sum of all member lengths, ft) + 500 × (number of joints).
+- The joint count includes the 7 fixed deck joints, so an empty site costs $3,500.
+- Members along the deck are optional and are charged like any other member.
+- Lengths are not rounded inside the calculation.
+
+### Display rounding
+- Forces: nearest 10 lb, shown with "lb" and a "T" (tension) or "C" (compression) label.
+- Lengths: 0.1 ft.
+- Ratios: two decimals, also shown as a percent.
+- Cost: nearest dollar.
 
 ## Outputs
-- Member colors by ratio (green, yellow, red). A member over capacity turns black and stops the vehicle.
-- Total cost ($).
-- Scoreboard of which vehicles the current design has carried.
-- Details panel, closed by default, with joint and member force tables (lb).
+
+### Build mode
+- The bridge drawing with the 1 ft grid, deck joints, the pin and roller symbols, and the user's joints and members.
+- The hint line.
+- Live counts: joints j, members m, and the check "m + 3 = 2j" shown as met or not met (with the numbers).
+- The stability message, or "Stable: ready to test".
+- While drawing a member: its length (ft) and cost ($) next to the cursor.
+- Running total cost ($).
+
+### Test mode
+- The vehicle drawn on the deck, with an arrow and a load label (lb) for each axle.
+- Members colored by ratio, with a color legend.
+- Current front axle position (ft) and the joint loads (lb).
+- If the vehicle stops: which member failed, its force (lb, T or C), its capacity (lb), and the front axle position (ft) where it failed. The failed member is drawn in black.
+- A scoreboard listing the four vehicles, each marked carried, failed, or not tried. Any change to the design resets the scoreboard to "not tried".
+
+### Details panel (closed by default)
+- Joint table: joint number, x (ft), y (ft), applied load (lb), reactions (lb) at the supports.
+- Member table: member number, start and end joints, length (ft), force (lb, T or C), ratio.
+- Both tables show the values for the vehicle's current position.
 
 ## Look and feel
-Bridge drawing fills most of the screen with a Build / Test mode toggle at the top. Opens in Build mode with the fixed deck joints and supports drawn.
+- Opens in Build mode with the fixed deck joints and supports drawn, the hint "Click an empty grid point to add a joint", and the total cost ($3,500).
+- A Build / Test toggle at the top. The bridge drawing fills most of the screen; the controls, counts, and scoreboard sit in a panel beside it on desktop.
+- Light background, clear labels, and units on every number. Colors are always paired with text (T or C labels, the ratio, "FAILED") so the app is usable without color.
+- On a phone (narrow screen), the drawing scales to the screen width and the panel moves below it. Building works by tapping, with joints snapping to the nearest grid point. Testing works the same as on desktop.
 
 ## Validation
-60 ft Pratt truss, 10 ft tall, six 10 ft panels, diagonals sloping down toward the center. Joints: bottom (deck) at x = 0, 10, 20, 30, 40, 50, 60; top at x = 10, 20, 30, 40, 50 (y = 10 ft). 12 joints, 21 members (21 + 3 = 2 x 12).
+60 ft Pratt truss, 10 ft tall, six 10 ft panels, diagonals sloping down toward the center. This is the "Sample Pratt truss" button.
+
+- Joints: bottom (deck) at x = 0, 10, 20, 30, 40, 50, 60 ft; top at x = 10, 20, 30, 40, 50 ft (y = 10 ft). 12 joints.
+- 21 members (21 + 3 = 2 × 12):
+  - 6 bottom chord members
+  - 4 top chord members
+  - 5 verticals at x = 10 to 50 ft
+  - 2 end diagonals, (0,0)-(10,10) and (60,0)-(50,10)
+  - 4 interior diagonals, (10,10)-(20,0), (20,10)-(30,0), (50,10)-(40,0), (40,10)-(30,0)
+- Expected cost: member length 6(10) + 4(10) + 5(10) + 6(10√2) = 234.85 ft, so 100 × 234.85 + 500 × 12 = **$29,485**.
 
 Semi driving left to right with its front axle at x = 44 ft, so axles at 44 ft (8,000 lb), 30 ft (32,000 lb), and 16 ft (32,000 lb).
 
@@ -49,9 +181,37 @@ Method of sections, cut through the panel from x = 20 to 30 (left free body):
 - Bottom chord, (20,0)-(30,0): moment about (20,10): 41,600·20 - 12,800·10 = 704,000 lb·ft; force = **70,400 lb tension**
 - Diagonal, (20,10)-(30,0): vertical forces: 41,600 - 12,800 - 19,200 = 9,600 lb; force = 9,600·√2 = **13,580 lb tension**
 
-Source: hand calculation above (method of sections). Driving all four vehicles across, this truss should carry the car and the dump truck and fail under the semi.
+Source: hand calculation above (statics and the method of sections).
+
+Driving all four vehicles across, this truss should carry the car and the dump truck and fail under the semi.
+
+| Check | Expected | App |
+|---|---|---|
+| Reaction at x = 0 | 41,600 lb up | |
+| Reaction at x = 60 | 30,400 lb up | |
+| Top chord, panel 20-30 | 80,000 lb C | |
+| Bottom chord, panel 20-30 | 70,400 lb T | |
+| Diagonal, panel 20-30 | 13,580 lb T | |
+| Total cost | $29,485 | |
+| Car | Carried | |
+| Dump truck | Carried | |
+| Semi | Fails | |
+| Fire engine | Fails | |
+
+The reactions, member forces, cost, and the vehicle results were also checked with a separate NumPy method-of-joints script (not part of the app). Peak ratios over a full run: car 0.07, dump truck 0.76, semi 1.07, fire engine 1.17.
+
+## Features
+Built only after the must-haves pass validation.
+
+1. **Save and load designs.** The current design is saved in the browser (localStorage) after every change and restored when the page opens, so a refresh doesn't erase the bridge. The user can also download a design as a JSON file and load it back, to share designs or keep several versions.
+2. **Peak force envelope.** During a run, the app records each member's highest ratio and the force (lb, T or C) and front axle position (ft) where it happened. After the run, a "Show peaks" toggle colors each member by its peak ratio instead of the current one, and the details panel adds peak columns. This shows which members control the design and where material can be removed to save money.
 
 ## Out of scope
-- Member self-weight
+- Member self-weight and the weight of the deck
 - Buckling (all compression members have the same 75,000 lb capacity)
-- Dynamic effects of moving vehicles
+- Statically indeterminate trusses (m + 3 > 2j)
+- Dynamic effects, impact, and braking forces from moving vehicles
+- Deflection
+- More than one vehicle on the bridge at a time
+- Vehicles driving right to left
+- Pinch-zoom and panning on phones

@@ -41,3 +41,23 @@
 
 **Summary:** Installed GitHub CLI 2.106.1 from the official release zip (winget wasn't available) and started the GitHub sign-in. After the student signs in, the agent creates the public repo zoo2451/will-it-break, pushes main, and turns on GitHub Pages.
 **Files changed:** prompts.md
+
+## 2026-12-04 20:43
+**Prompt:**
+> use your suggested defaults and update the spec
+
+**Summary:** Revised spec.md using the suggested defaults:
+- conventions and named constants
+- the joint-equation layout
+- stability checks with a message for each case
+- axle-load edge cases
+- vehicle stepping (left to right, 0.5 ft) and the rule for when a vehicle counts as carried
+- ratio color thresholds
+- cost rules
+- display rounding
+- build and test controls (undo, delete, clear, sample Pratt truss, play/pause/step/speed)
+- the failure report
+- phone layout
+
+Added a Features section (save/load designs and a peak force envelope), an expected cost of $29,485, and a results table to Validation. Checked the hand calculation with a separate NumPy script: reactions, member forces, and cost match. The car and dump truck are carried, and the semi and fire engine fail.
+**Files changed:** spec.md, prompts.md
