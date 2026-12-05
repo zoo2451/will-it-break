@@ -61,3 +61,12 @@
 
 Added a Features section (save/load designs and a peak force envelope), an expected cost of $29,485, and a results table to Validation. Checked the hand calculation with a separate NumPy script: reactions, member forces, and cost match. The car and dump truck are carried, and the semi and fire engine fail.
 **Files changed:** spec.md, prompts.md
+
+## 2026-12-04 20:44
+**Prompt:**
+> The thresholds look good to me as well as the two features. I confirm those. then 
+>
+> Read spec.md. Don't write any code. Write a short overview of the whole app, then suggest how to build it in 4 to 6 stages, starting with a mockup of the page layout. For each stage, tell me what will be built and what I should check when it's done."
+
+**Summary:** Student confirmed the color thresholds and the two features. Wrote a short app overview and proposed 5 build stages (mockup, Build mode drawing, solver and details panel, Test mode run, validation and polish), each with checks, plus the two features afterward. No code written and the spec not changed yet, waiting for the student to adjust the stages.
+**Files changed:** prompts.md
