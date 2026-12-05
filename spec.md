@@ -227,6 +227,20 @@ The reactions, member forces, cost, and the vehicle results were also checked wi
 - Semi: front axle at 42.5 ft, top chord from x = 20 to 30 ft at 75,800 lb C.
 - Fire engine: front axle at 36.0 ft, top chord from x = 10 to 20 ft at 76,300 lb C.
 
+### Feature checks
+**Feature 1, save and load designs (checked 2026-12-04):**
+- After loading the Sample Pratt truss, the browser copy holds 12 joints and 21 members.
+- After a simulated page reload, the restored design shows 12 joints, 21 members, $29,485, and "Stable".
+- Every edit and every undo updates the saved copy.
+- A downloaded design opens back to the same truss.
+- Files that are rejected with a message, leaving the design unchanged:
+  - a file that isn't JSON
+  - a file that isn't a Will It Break? design
+  - an off-grid joint
+  - a missing deck joint
+  - a member to a joint that doesn't exist
+  - a duplicate member
+
 ## Features
 Built only after the must-haves pass validation.
 

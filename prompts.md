@@ -141,3 +141,15 @@ Fixed label overlaps found in a screenshot.
 - **Polish:** load labels for close axles are merged (for example "2 × 17,000 lb") so they don't overlap; drawing labels are larger on phone-width screens; the "Next click:" prefix appears only in Build mode.
 - **Testing:** re-ran the full scripted test in headless Edge after the polish, and checked the screenshots on desktop and at a 390 px phone width.
 **Files changed:** index.html, spec.md, prompts.md
+
+## 2026-12-04 21:17
+**Prompt:**
+> build feature 1 and 2
+
+**Summary (Feature 1 of 2):** Built Feature 1, save and load designs.
+- **Auto-save:** the design is saved in the browser (localStorage) after every change and restored when the page opens.
+- **Files:** Save file downloads the design as will-it-break-design.json, and Open file loads one back as an undoable change.
+- **Checking files:** a loaded file must be on the grid, inside the site, have all 7 deck joints, valid members, and no duplicates. Otherwise a message explains why and the design is unchanged.
+
+Tested in headless Edge (save, simulated reload, undo, open a good file, reject 6 kinds of bad files) and recorded the results under Feature checks in spec.md.
+**Files changed:** index.html, spec.md, prompts.md

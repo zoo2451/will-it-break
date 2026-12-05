@@ -266,7 +266,11 @@
         <button type="button" id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
         <button type="button" id="btn-clear">Clear</button>
         <button type="button" id="btn-pratt" class="wide">Sample Pratt truss</button>
+        <button type="button" id="btn-save" title="Download this design as a .json file">Save file</button>
+        <button type="button" id="btn-open" title="Open a design .json file">Open file</button>
+        <input type="file" id="file-input" accept=".json,application/json" hidden>
       </div>
+      <div class="cost-note" style="margin-top:8px">Your design is saved in this browser automatically after every change.</div>
     </section>
 
     <section class="card build-only" aria-label="Design check">
@@ -365,6 +369,7 @@ const PICK_MEMBER = 0.6;            // ft, a click this close to a member select
 const LABEL_GAP = 7;                // ft, axles closer than this share one load label in the drawing
 const MESSAGE_MS = 3000;           // ms, how long a refusal message stays in the hint line
 const UNDO_LIMIT = 200;             // number of undo steps kept
+const STORAGE_KEY = 'willItBreak.design.v1'; // browser storage key for the auto-saved design
 
 // Axle loads P in lb; d in ft back from the front axle
 const VEHICLES = [
@@ -641,6 +646,7 @@ function inspect() {
 
 // ===================== Editing (each change is undoable) =====================
 function designChanged() {
+  dirty = true;
   factor = null;
   stopTimer();
   run = null;
@@ -699,6 +705,88 @@ function loadPratt() {
   link(50, 10, 40, 0); link(40, 10, 30, 0);
   selectedId = null;
   render();
+}
+
+// ===================== Feature 1: save and load designs =====================
+let dirty = false;        // design changed since it was last saved to the browser
+// File format: joints as {x, y} in ft; members as [joint index, joint index]
+function serialize() {
+  const index = new Map(joints.map((q, i) => [q.id, i]));
+  return {
+    app: 'will-it-break', version: 1,
+    joints: joints.map(q => ({ x: q.x, y: q.y })),
+    members: members.map(m => [index.get(m.a), index.get(m.b)])
+  };
+}
+// Checks a saved design and returns {joints, members, nextId}; throws an Error with a message if it isn't valid
+function deserialize(data) {
+  if (!data || data.app !== 'will-it-break' || !Array.isArray(data.joints) || !Array.isArray(data.members)) {
+    throw new Error("this file isn't a Will It Break? design.");
+  }
+  const js = [], seen = new Set();
+  let id = 1;
+  data.joints.forEach(q => {
+    const x = q && q.x, y = q && q.y;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(x, y)) throw new Error('a joint is off the 1 ft grid or outside the site.');
+    if (seen.has(x + ',' + y)) throw new Error('two joints are at the same point.');
+    seen.add(x + ',' + y);
+    js.push({ id: id++, x, y, fixed: y === 0 && x % PANEL === 0 });
+  });
+  for (let x = 0; x <= SPAN; x += PANEL) {
+    if (!seen.has(x + ',0')) throw new Error(`the deck joint at x = ${x} ft is missing.`);
+  }
+  const ms = [], pairs = new Set();
+  data.members.forEach(m => {
+    const ok = Array.isArray(m) && m.length === 2 && m.every(i => Number.isInteger(i) && i >= 0 && i < js.length) && m[0] !== m[1];
+    if (!ok) throw new Error('a member connects joints that do not exist.');
+    const key = Math.min(m[0], m[1]) + '-' + Math.max(m[0], m[1]);
+    if (pairs.has(key)) throw new Error('a member is listed twice.');
+    pairs.add(key);
+    ms.push({ a: js[m[0]].id, b: js[m[1]].id });
+  });
+  // Deck joints first, left to right, so joint numbers match a fresh site
+  const deck = js.filter(q => q.fixed).sort((p, q) => p.x - q.x);
+  return { joints: deck.concat(js.filter(q => !q.fixed)), members: ms, nextId: id };
+}
+function persist() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serialize())); } catch (e) { /* storage unavailable: keep working */ }
+}
+function restore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const d = deserialize(JSON.parse(raw));
+    joints = d.joints; members = d.members; nextId = d.nextId;
+    return members.length > 0;
+  } catch (e) {
+    return false;
+  }
+}
+function saveFile() {
+  const blob = new Blob([JSON.stringify(serialize(), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'will-it-break-design.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  flash('Design downloaded as will-it-break-design.json.');
+}
+function loadDesign(d) {
+  saveUndo();
+  joints = d.joints; members = d.members; nextId = d.nextId;
+  selectedId = null;
+  render();
+}
+function openFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let d;
+    try { d = deserialize(JSON.parse(reader.result)); }
+    catch (e) { flash('Could not open the file: ' + (e instanceof SyntaxError ? "it isn't valid JSON." : e.message)); return; }
+    loadDesign(d);
+    flash(`Opened ${file.name}.`);
+  };
+  reader.readAsText(file);
 }
 
 // ===================== Clicks =====================
@@ -1005,6 +1093,7 @@ function renderPanel() {
 }
 
 function render() {
+  if (dirty) { persist(); dirty = false; }
   renderDrawing();
   renderHint();
   renderTestHint();
@@ -1058,8 +1147,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && selectedId !== null) { selectedId = null; render(); }
 });
 
-resetSite();
-render();
+$('btn-save').addEventListener('click', saveFile);
+$('btn-open').addEventListener('click', () => $('file-input').click());
+$('file-input').addEventListener('change', e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; });
+
+if (restore()) { render(); flash('Restored your last design from this browser.'); }
+else { resetSite(); render(); }
 </script>
 </body>
 </html>
