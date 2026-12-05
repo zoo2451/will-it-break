@@ -34,3 +34,10 @@
 
 **Summary:** Tried to create the GitHub repo, but the GitHub CLI isn't installed and reading the saved GitHub token was blocked. Committed the prompt log and added the remote https://github.com/zoo2451/will-it-break.git. The student needs to create the empty public repo on github.com, then the push and Pages setup can finish.
 **Files changed:** prompts.md
+
+## 2026-12-04 20:34
+**Prompt:**
+> Download Github CLI and then go ahead and create the repo please and thankyou
+
+**Summary:** Installed GitHub CLI 2.106.1 from the official release zip (winget wasn't available) and started the GitHub sign-in. After the student signs in, the agent creates the public repo zoo2451/will-it-break, pushes main, and turns on GitHub Pages.
+**Files changed:** prompts.md
