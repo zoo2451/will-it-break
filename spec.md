@@ -1,5 +1,18 @@
 # Will It Break? Spec
 
+## Overview
+Will It Break? is a single-page truss bridge game in one `index.html` file.
+
+- **Build mode:** the user places joints on a 1 ft grid across a 60 ft gap and connects them with members. The fixed deck joints, the pin at x = 0 and the roller at x = 60 are always there. A hint line, live joint and member counts, a stability message, and a running cost guide the user.
+- **Test mode:** the user picks a vehicle and drives it across in 0.5 ft steps.
+  - At each step the app splits the axle loads onto the deck joints and solves the whole truss as one method-of-joints system.
+  - Members are colored by how close they are to capacity.
+  - The vehicle stops at the first member that fails, and the app reports which one.
+- **Scoreboard:** shows which vehicles the current design has carried.
+- **Details panel:** closed by default, with the joint and member force tables used for validation.
+- **Goal:** the cheapest bridge that carries all four vehicles.
+- **After validation:** two features are added. Designs are saved and loaded, and a peak force envelope shows which members control the design.
+
 ## Purpose
 A truss bridge design game. The user designs a truss bridge across a 60 ft gap, then drives vehicles across it, from a small car up to a fire engine, and watches the members light up as they approach capacity. The goal is the cheapest bridge that carries every vehicle. It is for civil engineering students learning how trusses carry load, who know the method of joints but want to see how a design choice changes the member forces.
 
@@ -215,3 +228,71 @@ Built only after the must-haves pass validation.
 - More than one vehicle on the bridge at a time
 - Vehicles driving right to left
 - Pinch-zoom and panning on phones
+
+## Build stages
+Build one stage at a time. Check each stage, then commit and push before starting the next. The two features in the Features section are built after Stage 4, one at a time.
+
+### Stage 1: Mockup of the page layout (no logic)
+**Built:**
+- The final page layout with placeholder content.
+- Header and Build/Test toggle; the drawing area with the 1 ft grid, the 7 deck joints, and pin and roller symbols.
+- A sample truss drawn in all four colors plus black, with a legend.
+- The side panel: hint line, joint and member counts, stability message, cost, vehicle dropdown, playback buttons, and scoreboard.
+- The details panel, closed, with dummy tables.
+
+**Check:**
+- Everything in Outputs and Look and feel has a place on the page.
+- The panel moves below the drawing on a narrow window (use the browser's phone view).
+- Every number has units, and nothing is cut off.
+
+### Stage 2: Build mode
+**Built:**
+- Clicking to add joints (snapped to the grid, within x 0–60 ft and y −20 to +20 ft) and members.
+- The hint line updating with every click.
+- Delete, undo, clear, and the Sample Pratt truss button.
+- Refusing duplicate and zero-length members.
+- A member's length and cost shown while drawing it.
+- Live counts, the m + 3 = 2j check, and the total cost.
+
+**Check:**
+- The sample Pratt truss shows 12 joints, 21 members, "m + 3 = 2j met", and $29,485.
+- An empty site shows $3,500.
+- Deck joints can't be deleted.
+- Undo reverses deletes as well as adds.
+
+### Stage 3: Solver and Test mode
+**Built:**
+- The method-of-joints solver and the stability messages.
+- Splitting axle loads onto the deck joints.
+- The details panel with real joint and member tables.
+- The vehicle drawn on the deck with axle arrows and load labels.
+- Play, pause, step, speed, and reset.
+- Members recolored at every step, with T/C labels.
+- The vehicle stops at the first failure, and the app shows the failure report.
+- The scoreboard, which resets when the design changes.
+- Test mode is off until the truss is stable.
+
+**Check:**
+- With the semi stepped to a front-axle position of x = 44 ft, the details tables match the hand calculation:
+  - Reactions: 41,600 lb at x = 0 and 30,400 lb at x = 60.
+  - Top chord: 80,000 lb C.
+  - Bottom chord: 70,400 lb T.
+  - Diagonal: 13,580 lb T.
+- Removing one diagonal gives "add 1 more member".
+- Adding an extra member gives "Too many members".
+- A design with the right count that can still move gives the "part of the truss can move" message.
+- A deck joint with no members gets its own message.
+- On the sample Pratt truss, the car and the dump truck are carried.
+- The semi and the fire engine fail, with the failed member drawn black and the failure position reported.
+- Editing the design resets the scoreboard to "not tried".
+
+### Stage 4: Validation and polish
+**Built:**
+- Fill in the App column of the Validation table with the app's actual output.
+- Fix any mismatches.
+- Final pass on labels, units, rounding, and the phone layout.
+
+**Check:**
+- Every validation row matches.
+- The app works at the GitHub Pages address.
+- This is the "validated version" commit.
