@@ -84,3 +84,21 @@ Added a Features section (save/load designs and a peak force envelope), an expec
 
 All numbers are placeholders, and the only script switches between modes. Checked screenshots of desktop Build mode, desktop Test mode, and a 390 px phone width; fixed the phone overflow, a label overlap, a cut-off vehicle dropdown, and small arrowheads.
 **Files changed:** spec.md, index.html, prompts.md
+
+## 2026-12-04 20:59
+**Prompt:**
+> Looks great build stage 2
+
+**Summary:** Built Stage 2 (Build mode) only. Added named constants with units at the top of the script and a joints/members design state.
+- **Drawing:** clicking adds joints snapped to the 1 ft grid within x 0–60 ft and y −20 to +20 ft; clicking two joints adds a member.
+- **Refusals:** duplicate members are refused, clicking the same joint twice cancels, and out-of-bounds clicks show a message.
+- **Delete tool:** removes joints with their members, or single members; deck joints are protected.
+- **Other tools:** undo (button and Ctrl+Z), clear with a confirm, and the Sample Pratt truss button.
+- **While drawing:** a live member preview shows length (ft) and cost ($), and the hint line updates with every click.
+- **Panel:** live joint and member counts with the m + 3 = 2j check, the count-based stability messages, the cost breakdown, and geometry in the details tables.
+
+Test mode is still a placeholder for Stage 3. Tested with scripted clicks in headless Edge:
+- an empty site shows 7 joints and $3,500
+- the Pratt truss shows 12 joints, 21 members, "24 = 24 met", and $29,485
+- the refusals, deleting, and undo all behave as specified
+**Files changed:** index.html, prompts.md
