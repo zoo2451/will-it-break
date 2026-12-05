@@ -152,6 +152,9 @@
   .inspect input { width: 5.5em; font: inherit; }
   .inspect button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: #f7f9fb; font: inherit; cursor: pointer; }
   .inspect .cost-note { flex-basis: 100%; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 0.9rem; }
+  label.check input { margin-top: 3px; }
+  .no-peaks .peak { display: none; }
 
   /* Mode visibility */
   body.build .test-only { display: none; }
@@ -310,6 +313,7 @@
       </dl>
       <div class="cost-note" id="deck-loads"></div>
       <div id="result"></div>
+      <label class="check"><input type="checkbox" id="show-peaks" disabled> Show peaks: color each member by its highest ratio during the run (available after a run ends)</label>
     </section>
 
     <section class="card" aria-label="Scoreboard">
@@ -338,8 +342,8 @@
       </div>
       <div class="table-scroll">
         <h3>Members</h3>
-        <table>
-          <thead><tr><th>Member</th><th>Joints</th><th>Length (ft)</th><th>Force (lb)</th><th>Ratio</th></tr></thead>
+        <table id="members-table" class="no-peaks">
+          <thead><tr><th>Member</th><th>Joints</th><th>Length (ft)</th><th>Force (lb)</th><th>Ratio</th><th class="peak">Peak force (lb)</th><th class="peak">Peak ratio</th><th class="peak">Peak at front axle (ft)</th></tr></thead>
           <tbody id="member-rows"></tbody>
         </table>
       </div>
@@ -399,6 +403,7 @@ let speed = 1;            // playback speed multiplier
 let run = null;           // {xf, status, state, failure}; status: ready, running, paused, failed, carried, inspect
 let scores = VEHICLES.map(() => ({ status: 'untried' }));
 let rafId = null, lastT = 0, acc = 0;
+let showPeaks = false;     // Feature 2: color members by their peak ratio after a run
 
 const svg = document.querySelector('svg.bridge');
 const NS = 'http://www.w3.org/2000/svg';
@@ -579,7 +584,17 @@ function newRun() {
   stopTimer();
   run = { xf: 0, status: 'ready', failure: null };
   run.state = analyze(VEHICLES[vehIdx], 0);
+  run.peaks = run.state.ratios.map((r, k) => ({ r, F: run.state.forces[k], xf: 0 }));
 }
+// Feature 2: keep each member's highest ratio during the run, with its force (lb) and front axle position (ft)
+function recordPeaks() {
+  run.state.ratios.forEach((r, k) => {
+    if (r > run.peaks[k].r) run.peaks[k] = { r, F: run.state.forces[k], xf: run.xf };
+  });
+}
+const runOver = () => run && run.peaks && (run.status === 'carried' || run.status === 'failed');
+const peaksOn = () => showPeaks && runOver();
+function topPeak() { let k = 0; run.peaks.forEach((p, i) => { if (p.r > run.peaks[k].r) k = i; }); return k; }
 function worstOver(ratios) {
   let worst = -1;
   ratios.forEach((r, k) => { if (r > RATIO_LIMIT + 1e-9 && (worst < 0 || r > ratios[worst])) worst = k; });
@@ -589,6 +604,7 @@ function stepOnce() {
   const v = VEHICLES[vehIdx];
   run.xf += STEP;
   run.state = analyze(v, run.xf);
+  recordPeaks();
   const k = worstOver(run.state.ratios);
   if (k >= 0) {
     run.status = 'failed';
@@ -920,7 +936,7 @@ function renderDrawing() {
   const gv = $('layer-vehicle'), gm = $('layer-members'), gl = $('layer-labels'), gp = $('layer-preview'), gj = $('layer-joints');
   gv.replaceChildren(); gm.replaceChildren(); gl.replaceChildren(); gp.replaceChildren(); gj.replaceChildren();
   const testing = !isBuild() && run;
-  const st = testing ? run.state : null;
+  const st = !testing ? null : peaksOn() ? { forces: run.peaks.map(q => q.F), ratios: run.peaks.map(q => q.r) } : run.state;
 
   if (testing) drawVehicle(gv, VEHICLES[vehIdx], run.xf);
 
@@ -951,7 +967,7 @@ function renderDrawing() {
           x: vertical ? mx + 0.9 : mx, y: vertical ? my + 0.4 : my - 1.3, class: 'lbl', 'font-size': 1.2,
           'text-anchor': vertical ? 'start' : 'middle', 'font-weight': 700,
           fill: st.ratios[i] > RATIO_LIMIT + 1e-9 ? '#111' : '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.5, 'paint-order': 'stroke'
-        }, fmtForce(F) + (st.ratios[i] > RATIO_LIMIT + 1e-9 ? ' · FAILED' : '')));
+        }, (peaksOn() ? 'Peak ' : '') + fmtForce(F) + (st.ratios[i] > RATIO_LIMIT + 1e-9 ? ' · FAILED' : '') + (peaksOn() ? ` at ${fmt(run.peaks[i].xf, 1)} ft` : '')));
       }
     }
   });
@@ -1002,7 +1018,7 @@ function renderTestHint() {
     carried: `The ${v.name} made it across!`,
     inspect: `Showing the ${v.name} placed at ${fmt(run.xf, 1)} ft (not a run). Press Play to start a run`
   };
-  h.textContent = msgs[run.status];
+  h.textContent = msgs[run.status] + (peaksOn() ? ' (showing each member’s peak during the run)' : '');
 }
 
 function td(tr, v, cls) { const c = document.createElement('td'); c.textContent = v; if (cls) c.className = cls; tr.append(c); }
@@ -1053,6 +1069,11 @@ function renderPanel() {
       ? `<div class="failure"><strong>Over capacity at this position</strong>${memberName(k)}: ${fmtForce(state.forces[k])}. Placing a vehicle doesn't count as a run.</div>`
       : `<div class="note">Placed at ${fmt(run.xf, 1)} ft. Every member is within capacity here. Placing a vehicle doesn't count as a run.</div>`;
   }
+  // Feature 2: after a run, name the member that controlled the design
+  if (runOver()) {
+    const k = topPeak(), pk = run.peaks[k];
+    res.insertAdjacentHTML('beforeend', `<div class="note">Highest ratio during the run: ${fmtRatio(pk.r)}, ${memberName(k)}, ${fmtForce(pk.F)} with the front axle at ${fmt(pk.xf, 1)} ft.</div>`);
+  }
 
   // Scoreboard
   $('score-rows').replaceChildren(...VEHICLES.map((v, i) => {
@@ -1085,11 +1106,18 @@ function renderPanel() {
     td(tr, i + 1); td(tr, `${num(mm.a)}–${num(mm.b)}`); td(tr, fmt(memberLength(mm), 1));
     td(tr, show ? fmtForce(state.forces[i]) : '–');
     td(tr, show ? fmtRatio(state.ratios[i]) : '–', show && state.ratios[i] > RATIO_LIMIT + 1e-9 ? 'failed' : '');
+    const pk = runOver() ? run.peaks[i] : null;
+    td(tr, pk ? fmtForce(pk.F) : '–', 'peak');
+    td(tr, pk ? fmtRatio(pk.r) : '–', 'peak' + (pk && pk.r > RATIO_LIMIT + 1e-9 ? ' failed' : ''));
+    td(tr, pk ? fmt(pk.xf, 1) : '–', 'peak');
     return tr;
   }));
   $('details-note').textContent = show
     ? `Values for the ${VEHICLES[vehIdx].name} with its front axle at ${fmt(run.xf, 1)} ft. Forces rounded to the nearest 10 lb; ratio = force / capacity.`
     : 'Loads, reactions, and forces appear in Test mode.';
+  $('members-table').classList.toggle('no-peaks', !(runOver() && !isBuild()));
+  $('show-peaks').disabled = !runOver();
+  $('show-peaks').checked = showPeaks;
 }
 
 function render() {
@@ -1130,6 +1158,7 @@ $('vehicle').addEventListener('change', e => { vehIdx = +e.target.value; if (sta
 $('speed').addEventListener('input', e => { speed = +e.target.value; $('speed-label').textContent = `Speed: ${speed.toFixed(1)}×`; });
 $('btn-play').addEventListener('click', playPause);
 $('btn-step').addEventListener('click', stepButton);
+$('show-peaks').addEventListener('change', e => { showPeaks = e.target.checked; render(); });
 $('btn-reset').addEventListener('click', () => { if (run) { newRun(); render(); } });
 $('btn-inspect').addEventListener('click', inspect);
 $('btn-build').addEventListener('click', () => setMode('build'));

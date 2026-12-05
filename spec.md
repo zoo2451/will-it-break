@@ -241,6 +241,20 @@ The reactions, member forces, cost, and the vehicle results were also checked wi
   - a member to a joint that doesn't exist
   - a duplicate member
 
+**Feature 2, peak force envelope (checked 2026-12-04, Sample Pratt truss, full runs in 0.5 ft steps):**
+
+| Vehicle | Peak ratio (app) | Member and position (app) | NumPy check |
+|---|---|---|---|
+| Car | 0.07 | member 8 (top chord 20-30), 5,000 lb C at 31.0 ft | 0.067 |
+| Dump truck | 0.76 | member 8 (top chord 20-30), 56,780 lb C at 44.0 ft | 0.757 |
+| Semi | 1.01 | member 8, 75,800 lb C at 42.5 ft (run stops here) | first failure at 42.5 ft, 75,800 lb C |
+| Fire engine | 1.02 | member 7 (top chord 10-20), 76,300 lb C at 36.0 ft (run stops here) | first failure at 36.0 ft, 76,300 lb C |
+
+- The Show peaks box is disabled until a run ends and is disabled again after Reset.
+- With peaks shown after the dump truck run, the two center top chords are yellow and every other member is green.
+- The peak columns appear in the details panel only after a run ends.
+- The NumPy full-run peaks for the semi (1.07) and fire engine (1.17) are higher than the app's, because the app stops a run at the first failure, as the spec requires.
+
 ## Features
 Built only after the must-haves pass validation.
 

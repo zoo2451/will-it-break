@@ -153,3 +153,14 @@ Fixed label overlaps found in a screenshot.
 
 Tested in headless Edge (save, simulated reload, undo, open a good file, reject 6 kinds of bad files) and recorded the results under Feature checks in spec.md.
 **Files changed:** index.html, spec.md, prompts.md
+
+## 2026-12-04 21:18
+**Prompt:** (continuing "build feature 1 and 2")
+
+**Summary (Feature 2 of 2):** Built Feature 2, the peak force envelope.
+- **Recording:** during a run, each member's highest ratio is kept, along with its force (lb) and the front axle position (ft) where it happened.
+- **After a run:** the app names the controlling member. A "Show peaks" checkbox colors members by their peak ratio, and the details panel adds peak force, peak ratio, and position columns.
+- **Bug fixed:** an apostrophe that broke the script, caught with node --check.
+
+Tested in headless Edge: the dump truck peak is 0.757, matching the NumPy check; the checkbox and columns appear only after a run; the Stage 3 regression test still passes. Recorded the results under Feature checks in spec.md.
+**Files changed:** index.html, spec.md, prompts.md
