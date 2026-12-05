@@ -102,3 +102,33 @@ Test mode is still a placeholder for Stage 3. Tested with scripted clicks in hea
 - the Pratt truss shows 12 joints, 21 members, "24 = 24 met", and $29,485
 - the refusals, deleting, and undo all behave as specified
 **Files changed:** index.html, prompts.md
+
+## 2026-12-04 21:07
+**Prompt:**
+> build stage 3
+
+## 2026-12-04 21:07
+**Prompt (sent while Stage 3 was being built):**
+> build the rest of the stages
+
+**Summary:** Built Stage 3 (Solver and Test mode).
+- **Solver:** the method of joints as one linear system, solved by LU factorization with partial pivoting and the relative pivot check for mechanisms; the factorization is reused at every step.
+- **Stability:** all five messages from the spec. The Test button stays disabled until the truss is stable.
+- **Loads:** axle loads split onto the deck joints.
+- **Vehicles:** drawn with axle load arrows; play/pause, step 0.5 ft, reset, and a speed slider.
+- **Display:** members colored by ratio with T/C letters, and a full force label on the highest-ratio member.
+- **Failures:** a run stops at the first failure and shows a failure report.
+- **Scoreboard:** resets on any design change.
+- **Details tables:** loads, reactions, forces, and ratios.
+
+While checking, found that the semi's run fails at 42.5 ft, before reaching the 44 ft validation position. Added a "Place vehicle" control to the details panel to show forces at one position without counting as a run. Updated the spec to match: Inputs, a Validation note with the first-failure positions, and the Stage 3 check. The Calculations section was not changed.
+
+Tested in headless Edge with the Pratt truss and the semi placed at 44 ft:
+- reactions 41,600 and 30,400 lb
+- top chord 80,000 lb C, bottom chord 70,400 lb T, diagonal 13,580 lb T
+- car and dump truck carried
+- semi fails at 42.5 ft and fire engine at 36.0 ft, matching the NumPy check
+- all four stability messages appear as specified
+
+Fixed label overlaps found in a screenshot.
+**Files changed:** index.html, spec.md, prompts.md

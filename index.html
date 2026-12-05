@@ -75,7 +75,7 @@
     border-bottom: 1px solid var(--line);
     font-weight: 500;
   }
-  .hint::before { content: "Next click: "; color: var(--muted); font-weight: 400; }
+  #hint::before { content: "Next click: "; color: var(--muted); font-weight: 400; }
   svg.bridge { display: block; width: 100%; height: auto; background: #fbfcfd; touch-action: none; }
   .legend {
     display: flex;
@@ -143,6 +143,15 @@
   .hint.warn::before { content: "Note: "; }
   body.build svg.bridge { cursor: crosshair; }
   button:disabled { opacity: 0.45; cursor: default; }
+  .success, .note { padding: 8px 10px; font-size: 0.9rem; margin-top: 10px; }
+  .success { border-left: 4px solid var(--ok); background: #e6f4ea; }
+  .success strong { display: block; margin-bottom: 2px; color: #1d5e34; }
+  .note { border-left: 4px solid var(--accent); background: #eaf1fa; }
+  #deck-loads { margin-top: 8px; }
+  .inspect { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
+  .inspect input { width: 5.5em; font: inherit; }
+  .inspect button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: #f7f9fb; font: inherit; cursor: pointer; }
+  .inspect .cost-note { flex-basis: 100%; }
 
   /* Mode visibility */
   body.build .test-only { display: none; }
@@ -173,7 +182,7 @@
   <!-- Drawing area -->
   <section class="card stage" aria-label="Bridge drawing">
     <div class="hint build-only" id="hint" aria-live="polite"></div>
-    <div class="hint test-only">Press Play to drive the Semi across</div>
+    <div class="hint test-only" id="test-hint" aria-live="polite"></div>
 
     <!-- viewBox in feet: x from -8 to 68 ft, y from +24 ft (top) to -24 ft (bottom). SVG y = -(height in ft). -->
     <svg class="bridge" viewBox="-8 -24 76 48" role="img" aria-label="Truss bridge across a 60 ft gap">
@@ -212,7 +221,9 @@
       </g>
 
       <!-- Design: drawn by the script from the joints and members arrays -->
+      <g id="layer-vehicle"></g>
       <g id="layer-members"></g>
+      <g id="layer-labels" pointer-events="none"></g>
       <g id="layer-preview" pointer-events="none"></g>
       <g id="layer-joints"></g>
 
@@ -228,27 +239,6 @@
         <text x="60" y="5.2">Roller</text>
       </g>
 
-      <!-- Test-mode vehicle: semi with front axle at x = 44 ft (axles at 44, 30, 16 ft) -->
-      <g class="test-only">
-        <rect x="14" y="-6.2" width="21" height="4.4" rx="0.4" fill="#e3e8ee" stroke="#5b6878" stroke-width="0.15"/>
-        <rect x="38" y="-5.6" width="7.6" height="3.8" rx="0.6" fill="#1f5fa8"/>
-        <rect x="35" y="-3" width="3" height="1.2" fill="#5b6878"/>
-        <g fill="#1d2733">
-          <circle cx="16" cy="-1.3" r="1.1"/>
-          <circle cx="30" cy="-1.3" r="1.1"/>
-          <circle cx="44" cy="-1.3" r="1.1"/>
-        </g>
-        <g stroke="#1d2733" stroke-width="0.18" marker-end="url(#arrow)">
-          <line x1="16" y1="-14" x2="16" y2="-7"/>
-          <line x1="30" y1="-14" x2="30" y2="-7"/>
-          <line x1="44" y1="-14" x2="44" y2="-7"/>
-        </g>
-        <g font-size="1.15" text-anchor="middle" fill="#1d2733" font-weight="600">
-          <text x="16" y="-14.6">32,000 lb</text>
-          <text x="30" y="-14.6">32,000 lb</text>
-          <text x="44" y="-14.6">8,000 lb</text>
-        </g>
-      </g>
     </svg>
 
     <div class="legend test-only" aria-label="Color legend">
@@ -256,7 +246,7 @@
       <span><i class="swatch" style="background:var(--warn)"></i>Yellow: 70–90%</span>
       <span><i class="swatch" style="background:var(--bad)"></i>Red: 90–100%</span>
       <span><i class="swatch" style="background:var(--fail)"></i>Black: over 100% (FAILED)</span>
-      <span>Capacity: 90,000 lb tension (T), 75,000 lb compression (C)</span>
+      <span>T = tension, C = compression. Capacity: 90,000 lb T, 75,000 lb C</span>
     </div>
   </section>
 
@@ -290,52 +280,45 @@
       <div class="cost-note" id="cost-note"></div>
     </section>
 
-    <!-- Test mode (placeholder until Stage 3) -->
+    <!-- Test mode -->
     <section class="card test-only" aria-label="Test controls">
       <h2>Drive a vehicle</h2>
-      <p class="cost-note">Test mode is still a mockup. Driving and the solver are built in Stage 3.</p>
       <label class="field">Vehicle
-        <select>
-          <option>Car (4,000 lb)</option>
-          <option>Loaded dump truck (46,000 lb)</option>
-          <option selected>Semi, HS20 (72,000 lb)</option>
-          <option>Fire engine (74,000 lb)</option>
-        </select>
+        <select id="vehicle"></select>
       </label>
       <div class="controls">
-        <button type="button">▶ Play</button>
-        <button type="button">❚❚ Pause</button>
-        <button type="button">Step 0.5 ft</button>
-        <button type="button">Reset</button>
+        <button type="button" id="btn-play">▶ Play</button>
+        <button type="button" id="btn-step">Step 0.5 ft</button>
+        <button type="button" id="btn-reset">Reset</button>
       </div>
-      <label class="field">Speed: 1.0×
-        <input type="range" min="0.5" max="4" step="0.5" value="1">
+      <label class="field"><span id="speed-label">Speed: 1.0×</span>
+        <input type="range" id="speed" min="0.5" max="4" step="0.5" value="1">
       </label>
       <dl class="stats">
-        <dt>Front axle position</dt><dd>44.0 ft</dd>
-        <dt>Highest ratio now</dt><dd>1.07 (107%)</dd>
+        <dt>Front axle position</dt><dd id="pos"></dd>
+        <dt>Highest ratio now</dt><dd id="ratio-now"></dd>
         <dt>Cost</dt><dd id="test-cost"></dd>
       </dl>
-      <div class="failure">
-        <strong>FAILED: top chord, joints 9–10</strong>
-        Force 80,000 lb C exceeds the 75,000 lb compression capacity with the front axle at 44.0 ft.
-      </div>
+      <div class="cost-note" id="deck-loads"></div>
+      <div id="result"></div>
     </section>
 
     <section class="card" aria-label="Scoreboard">
       <h2>Scoreboard</h2>
-      <table class="score">
-        <tr><td>Car</td><td class="untried">– Not tried</td></tr>
-        <tr><td>Loaded dump truck</td><td class="untried">– Not tried</td></tr>
-        <tr><td>Semi</td><td class="untried">– Not tried</td></tr>
-        <tr><td>Fire engine</td><td class="untried">– Not tried</td></tr>
-      </table>
+      <table class="score"><tbody id="score-rows"></tbody></table>
+      <div class="cost-note">Any change to the design resets the scoreboard.</div>
     </section>
   </aside>
 
   <!-- Details panel, closed by default -->
-  <details class="card details-wrap">
+  <details class="card details-wrap" id="details">
     <summary>Details: joint and member forces</summary>
+    <div class="inspect">
+      <label for="inspect-x">Place the selected vehicle with its front axle at</label>
+      <input type="number" id="inspect-x" min="0" step="0.5" value="44"> ft
+      <button type="button" id="btn-inspect">Place</button>
+      <span class="cost-note" id="inspect-msg">For checking forces at one position. It doesn't count as a run.</span>
+    </div>
     <div class="tables">
       <div class="table-scroll">
         <h3>Joints</h3>
@@ -352,7 +335,7 @@
         </table>
       </div>
     </div>
-    <p class="cost-note">Loads, reactions, and forces are filled in when the solver is added (Stage 3).</p>
+    <p class="cost-note" id="details-note"></p>
   </details>
 </main>
 
@@ -364,12 +347,26 @@ const X_MIN = 0, X_MAX = 60;        // ft, allowed joint x range
 const Y_MIN = -20, Y_MAX = 20;      // ft, allowed joint y range (positive is up)
 const COST_PER_FT = 100;            // $ per ft of member
 const COST_PER_JOINT = 500;         // $ per joint (includes the fixed deck joints)
-const TENSION_CAPACITY = 90000;     // lb, member capacity in tension (used from Stage 3)
-const COMPRESSION_CAPACITY = 75000; // lb, member capacity in compression (used from Stage 3)
+const TENSION_CAPACITY = 90000;     // lb, member capacity in tension
+const COMPRESSION_CAPACITY = 75000; // lb, member capacity in compression
+const GREEN_MAX = 0.7;              // ratio (unitless): below this a member is green
+const YELLOW_MAX = 0.9;             // ratio (unitless): below this yellow; red up to 1.0; black above 1.0
+const RATIO_LIMIT = 1.0;            // ratio (unitless): a member fails when its ratio is above this
+const PIVOT_TOL = 1e-9;             // unitless: pivot smaller than this × largest |entry| means unstable
+const STEP = 0.5;                   // ft, vehicle movement per step
+const STEPS_PER_SECOND = 8;         // steps per second at 1× speed (4 ft/s)
 const PICK_JOINT = 0.6;             // ft, a click this close to a joint selects it
 const PICK_MEMBER = 0.6;            // ft, a click this close to a member selects it (delete tool)
 const MESSAGE_MS = 3000;            // ms, how long a refusal message stays in the hint line
 const UNDO_LIMIT = 200;             // number of undo steps kept
+
+// Axle loads P in lb; d in ft back from the front axle
+const VEHICLES = [
+  { name: 'Car', axles: [{ P: 2000, d: 0 }, { P: 2000, d: 10 }] },
+  { name: 'Loaded dump truck', axles: [{ P: 12000, d: 0 }, { P: 17000, d: 14 }, { P: 17000, d: 18.5 }] },
+  { name: 'Semi (AASHTO HS20)', axles: [{ P: 8000, d: 0 }, { P: 32000, d: 14 }, { P: 32000, d: 28 }] },
+  { name: 'Fire engine', axles: [{ P: 20000, d: 0 }, { P: 27000, d: 17 }, { P: 27000, d: 21.5 }] }
+];
 
 // ===================== Design state =====================
 // joints: {id, x, y, fixed} in ft (y positive up). members: {a, b} joint ids.
@@ -383,10 +380,19 @@ let hover = null;         // {type: 'joint'|'member', index} under the cursor (d
 let undoStack = [];
 let message = null;       // temporary refusal message
 let messageTimer = null;
+let factor = null;        // cached solver factorization for the current design
+
+// ===================== Test state =====================
+let vehIdx = 0;           // selected vehicle
+let speed = 1;            // playback speed multiplier
+let run = null;           // {xf, status, state, failure}; status: ready, running, paused, failed, carried, inspect
+let scores = VEHICLES.map(() => ({ status: 'untried' }));
+let rafId = null, lastT = 0, acc = 0;
 
 const svg = document.querySelector('svg.bridge');
 const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
+const isBuild = () => document.body.classList.contains('build');
 
 function resetSite() {
   joints = [];
@@ -439,11 +445,12 @@ function eventToFeet(evt) {
   return { x: q.x, y: -q.y };
 }
 
-// ===================== Calculations shown in Build mode =====================
+// ===================== Cost =====================
 function totalMemberLength() { return members.reduce((s, m) => s + memberLength(m), 0); } // ft
 function totalCost() { return COST_PER_FT * totalMemberLength() + COST_PER_JOINT * joints.length; } // $
 
-// Count-based checks from the spec's stability table (the singularity check is added in Stage 3)
+// ===================== Stability =====================
+// Count-based checks from the spec's stability table
 function countCheck() {
   const degree = new Map(joints.map(j => [j.id, 0]));
   members.forEach(m => { degree.set(m.a, degree.get(m.a) + 1); degree.set(m.b, degree.get(m.b) + 1); });
@@ -454,19 +461,197 @@ function countCheck() {
   const need = 2 * joints.length - (members.length + 3);
   if (need > 0) return { ok: false, text: `Unstable: add ${need} more member${need === 1 ? '' : 's'}.` };
   if (need < 0) return { ok: false, text: `Too many members for this solver: remove ${-need} member${need === -1 ? '' : 's'}.` };
-  return { ok: true, text: 'Count check met. The full stability check is added with the solver in Stage 3.' };
+  return { ok: true };
+}
+// Full check: counts, then the singularity check during elimination
+function stability() {
+  const c = countCheck();
+  if (!c.ok) return c;
+  if (!factor) factor = factorDesign();
+  if (factor.singular) return { ok: false, text: 'Unstable: part of the truss can move. Check for a panel without a diagonal.' };
+  return { ok: true, text: 'Stable: ready to test.' };
+}
+
+// ===================== Solver: method of joints as one linear system =====================
+// Unknowns u: member forces (lb, tension +), then pin Rx, pin Ry, roller Ry (lb).
+// Rows: ΣFx = 0 and ΣFy = 0 at every joint. A·u = b, with b = downward load at each joint's y row.
+function factorDesign() {
+  const n = 2 * joints.length, m = members.length;
+  const idx = new Map(joints.map((q, i) => [q.id, i]));
+  const A = Array.from({ length: n }, () => new Float64Array(n));
+  members.forEach((mm, k) => {
+    const a = jointById(mm.a), b = jointById(mm.b);
+    const ia = idx.get(mm.a), ib = idx.get(mm.b);
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    const c = (b.x - a.x) / L, s = (b.y - a.y) / L;   // direction cosines from a toward b
+    A[2 * ia][k] += c; A[2 * ia + 1][k] += s;         // tension pulls joint a toward b
+    A[2 * ib][k] -= c; A[2 * ib + 1][k] -= s;         // and joint b toward a
+  });
+  const pin = joints.findIndex(q => q.fixed && q.x === 0);
+  const roller = joints.findIndex(q => q.fixed && q.x === SPAN);
+  A[2 * pin][m] = 1;          // pin Rx
+  A[2 * pin + 1][m + 1] = 1;  // pin Ry
+  A[2 * roller + 1][m + 2] = 1; // roller Ry
+
+  let maxAbs = 0;
+  A.forEach(row => row.forEach(v => { maxAbs = Math.max(maxAbs, Math.abs(v)); }));
+
+  // LU factorization with partial pivoting (Gaussian elimination, multipliers kept for reuse)
+  const piv = Array.from({ length: n }, (_, i) => i);
+  for (let col = 0; col < n; col++) {
+    let p = col, best = Math.abs(A[col][col]);
+    for (let r = col + 1; r < n; r++) {
+      const v = Math.abs(A[r][col]);
+      if (v > best) { best = v; p = r; }
+    }
+    if (best < PIVOT_TOL * maxAbs) return { singular: true };
+    if (p !== col) {
+      [A[p], A[col]] = [A[col], A[p]];
+      [piv[p], piv[col]] = [piv[col], piv[p]];
+    }
+    for (let r = col + 1; r < n; r++) {
+      const f = A[r][col] / A[col][col];
+      A[r][col] = f;
+      if (f === 0) continue;
+      for (let c = col + 1; c < n; c++) A[r][c] -= f * A[col][c];
+    }
+  }
+  return { singular: false, LU: A, piv, n, m };
+}
+function solveFactored(F, b) {
+  const { LU, piv, n } = F;
+  const y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = b[piv[i]];
+    for (let k = 0; k < i; k++) s -= LU[i][k] * y[k];
+    y[i] = s;
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    let s = y[i];
+    for (let k = i + 1; k < n; k++) s -= LU[i][k] * y[k];
+    y[i] = s / LU[i][i];
+  }
+  return y;
+}
+
+// ===================== Loads and analysis =====================
+function vehicleLength(v) { return Math.max(...v.axles.map(a => a.d)); } // ft, front to rear axle
+// Split each axle load P (lb) at x (ft) between the deck joints on either side; nearer joint takes more.
+function deckLoads(v, xf) {
+  const P = new Float64Array(joints.length);
+  const deck = x => joints.findIndex(q => q.fixed && q.x === x);
+  v.axles.forEach(a => {
+    const x = xf - a.d;
+    if (x < 0 || x > SPAN) return;                         // axle off the bridge
+    const onJoint = Math.round(x / PANEL) * PANEL;
+    if (Math.abs(x - onJoint) < 1e-9) { P[deck(onJoint)] += a.P; return; }
+    const xl = Math.floor(x / PANEL) * PANEL, xr = xl + PANEL;
+    P[deck(xl)] += a.P * (xr - x) / PANEL;
+    P[deck(xr)] += a.P * (x - xl) / PANEL;
+  });
+  return P;
+}
+function ratioOf(F) { return F > 0 ? F / TENSION_CAPACITY : -F / COMPRESSION_CAPACITY; }
+function analyze(v, xf) {
+  const P = deckLoads(v, xf);
+  const b = new Float64Array(2 * joints.length);
+  P.forEach((p, i) => { b[2 * i + 1] = p; });
+  const u = solveFactored(factor, b);
+  const m = members.length;
+  const forces = Array.from(u.slice(0, m));
+  return { xf, P, forces, ratios: forces.map(ratioOf), Rx: u[m], Ry0: u[m + 1], Ry60: u[m + 2] };
+}
+
+// ===================== Running a vehicle =====================
+function stopTimer() { if (rafId) cancelAnimationFrame(rafId); rafId = null; }
+function newRun() {
+  stopTimer();
+  run = { xf: 0, status: 'ready', failure: null };
+  run.state = analyze(VEHICLES[vehIdx], 0);
+}
+function worstOver(ratios) {
+  let worst = -1;
+  ratios.forEach((r, k) => { if (r > RATIO_LIMIT + 1e-9 && (worst < 0 || r > ratios[worst])) worst = k; });
+  return worst;
+}
+function stepOnce() {
+  const v = VEHICLES[vehIdx];
+  run.xf += STEP;
+  run.state = analyze(v, run.xf);
+  const k = worstOver(run.state.ratios);
+  if (k >= 0) {
+    run.status = 'failed';
+    run.failure = { k, F: run.state.forces[k], xf: run.xf };
+    scores[vehIdx] = { status: 'failed', xf: run.xf };
+    stopTimer();
+  } else if (run.xf > SPAN + vehicleLength(v)) {
+    run.status = 'carried';
+    scores[vehIdx] = { status: 'carried' };
+    stopTimer();
+  }
+}
+function tick(t) {
+  acc += (t - lastT) / 1000 * STEPS_PER_SECOND * speed;
+  lastT = t;
+  let n = Math.floor(acc);
+  acc -= n;
+  while (n-- > 0 && run.status === 'running') stepOnce();
+  render();
+  if (run.status === 'running') rafId = requestAnimationFrame(tick);
+}
+function playPause() {
+  if (!run) return;
+  if (run.status === 'running') { stopTimer(); run.status = 'paused'; render(); return; }
+  if (['failed', 'carried', 'inspect'].includes(run.status)) newRun();
+  run.status = 'running';
+  lastT = performance.now();
+  acc = 0;
+  rafId = requestAnimationFrame(tick);
+  render();
+}
+function stepButton() {
+  if (!run) return;
+  if (['failed', 'carried', 'inspect'].includes(run.status)) newRun();
+  stopTimer();
+  run.status = 'paused';
+  stepOnce();
+  render();
+}
+function inspect() {
+  const v = VEHICLES[vehIdx];
+  const x = parseFloat($('inspect-x').value);
+  const max = SPAN + vehicleLength(v);
+  if (!isFinite(x) || x < 0 || x > max) {
+    $('inspect-msg').textContent = `Enter a front axle position from 0 to ${fmt(max, 1)} ft.`;
+    return;
+  }
+  if (!stability().ok) { $('inspect-msg').textContent = 'Fix the design first: it must be stable to place a vehicle.'; return; }
+  $('inspect-msg').textContent = "For checking forces at one position. It doesn't count as a run.";
+  if (isBuild()) setMode('test');
+  stopTimer();
+  run = { xf: x, status: 'inspect', failure: null, state: analyze(v, x) };
+  render();
 }
 
 // ===================== Editing (each change is undoable) =====================
+function designChanged() {
+  factor = null;
+  stopTimer();
+  run = null;
+  scores = VEHICLES.map(() => ({ status: 'untried' }));
+}
 function saveUndo() {
   undoStack.push(JSON.stringify({ joints, members, nextId }));
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  designChanged();
 }
 function undo() {
+  if (!isBuild()) return;
   if (!undoStack.length) { flash('Nothing to undo.'); return; }
   const s = JSON.parse(undoStack.pop());
   joints = s.joints; members = s.members; nextId = s.nextId;
   selectedId = null; hover = null;
+  designChanged();
   render();
 }
 function addJoint(x, y) {
@@ -512,7 +697,7 @@ function loadPratt() {
 
 // ===================== Clicks =====================
 function onClick(evt) {
-  if (!document.body.classList.contains('build')) return;
+  if (!isBuild()) return;
   const p = eventToFeet(evt);
   const ji = nearestJoint(p);
 
@@ -558,6 +743,7 @@ function onClick(evt) {
 }
 
 function onMove(evt) {
+  if (!isBuild()) return;
   const p = eventToFeet(evt);
   const x = Math.round(p.x), y = Math.round(p.y);
   cursor = inBounds(x, y) ? { x, y } : null;
@@ -580,7 +766,7 @@ function flash(text) {
   renderHint();
 }
 
-// ===================== Drawing =====================
+// ===================== Formatting =====================
 function el(tag, attrs, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -588,18 +774,80 @@ function el(tag, attrs, text) {
   return e;
 }
 const fmt = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const round10 = v => Math.round(v / 10) * 10;                       // lb, display rounding
+function fmtForce(F) {                                              // "80,000 lb C"
+  const r = round10(Math.abs(F));
+  if (r === 0) return '0 lb';
+  return `${fmt(r)} lb ${F > 0 ? 'T' : 'C'}`;
+}
+const fmtRatio = r => `${r.toFixed(2)} (${Math.round(r * 100)}%)`;
+function ratioColor(r) {
+  if (r > RATIO_LIMIT + 1e-9) return 'var(--fail)';
+  if (r >= YELLOW_MAX) return 'var(--bad)';
+  if (r >= GREEN_MAX) return 'var(--warn)';
+  return 'var(--ok)';
+}
+const memberName = k => {
+  const mm = members[k];
+  const num = id => joints.findIndex(q => q.id === id) + 1;
+  return `member ${k + 1} (joints ${num(mm.a)}–${num(mm.b)})`;
+};
+
+// ===================== Drawing =====================
+function drawVehicle(g, v, xf) {
+  const front = xf, rear = xf - vehicleLength(v);
+  const small = v.axles.length === 2;
+  const top = small ? 3.6 : 4.8;                                   // ft above the deck
+  const wheelR = small ? 0.8 : 1.0;                                 // ft
+  g.append(el('rect', { x: rear - 2, y: -top, width: front - rear + 4, height: top - 1.2, rx: 0.5, fill: '#e3e8ee', stroke: '#5b6878', 'stroke-width': 0.15 }));
+  g.append(el('rect', { x: front - 2.5, y: -top, width: 4.5, height: top - 1.2, rx: 0.6, fill: '#1f5fa8' }));
+  v.axles.forEach(a => {
+    const x = xf - a.d;
+    g.append(el('circle', { cx: x, cy: -wheelR, r: wheelR, fill: '#1d2733' }));
+    if (x < 0 || x > SPAN) return;                                  // no load arrow when off the bridge
+    g.append(el('line', { x1: x, y1: -(top + 8.5), x2: x, y2: -(top + 0.6), stroke: '#1d2733', 'stroke-width': 0.18, 'marker-end': 'url(#arrow)' }));
+    g.append(el('text', { x: x, y: -(top + 9.1), class: 'lbl', 'font-size': 1.15, 'text-anchor': 'middle', 'font-weight': 600, fill: '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.4, 'paint-order': 'stroke' }, `${fmt(a.P)} lb`));
+  });
+}
 
 function renderDrawing() {
-  const gm = $('layer-members'), gp = $('layer-preview'), gj = $('layer-joints');
-  gm.replaceChildren(); gp.replaceChildren(); gj.replaceChildren();
+  const gv = $('layer-vehicle'), gm = $('layer-members'), gl = $('layer-labels'), gp = $('layer-preview'), gj = $('layer-joints');
+  gv.replaceChildren(); gm.replaceChildren(); gl.replaceChildren(); gp.replaceChildren(); gj.replaceChildren();
+  const testing = !isBuild() && run;
+  const st = testing ? run.state : null;
+
+  if (testing) drawVehicle(gv, VEHICLES[vehIdx], run.xf);
+
+  // Member with the highest ratio gets a full force label
+  let top = -1;
+  if (st) st.ratios.forEach((r, k) => { if (top < 0 || r > st.ratios[top]) top = k; });
 
   members.forEach((m, i) => {
     const a = jointById(m.a), b = jointById(m.b);
+    let stroke = '#4a5562', width = 0.42;
+    if (st) { stroke = ratioColor(st.ratios[i]); width = st.ratios[i] > RATIO_LIMIT + 1e-9 ? 0.65 : 0.45; }
     const hot = hover && hover.type === 'member' && hover.index === i;
-    gm.append(el('line', {
-      x1: a.x, y1: -a.y, x2: b.x, y2: -b.y,
-      stroke: hot ? 'var(--bad)' : '#4a5562', 'stroke-width': hot ? 0.6 : 0.42, 'stroke-linecap': 'round'
-    }));
+    if (hot) { stroke = 'var(--bad)'; width = 0.6; }
+    gm.append(el('line', { x1: a.x, y1: -a.y, x2: b.x, y2: -b.y, stroke, 'stroke-width': width, 'stroke-linecap': 'round' }));
+
+    if (st) {
+      const F = st.forces[i];
+      const mx = (a.x + b.x) / 2, my = -(a.y + b.y) / 2;
+      const zero = round10(Math.abs(F)) === 0;
+      gl.append(el('text', {
+        x: mx, y: my + 0.4, class: 'lbl', 'font-size': 1.0, 'text-anchor': 'middle', 'font-weight': 700,
+        fill: '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.45, 'paint-order': 'stroke'
+      }, zero ? '0' : (F > 0 ? 'T' : 'C')));
+      if (i === top && !zero) {
+        // Full force label for the highest-ratio member, offset beside the member so it doesn't cover the letters
+        const vertical = Math.abs(b.x - a.x) < 1e-9;
+        gl.append(el('text', {
+          x: vertical ? mx + 0.9 : mx, y: vertical ? my + 0.4 : my - 1.3, class: 'lbl', 'font-size': 1.2,
+          'text-anchor': vertical ? 'start' : 'middle', 'font-weight': 700,
+          fill: st.ratios[i] > RATIO_LIMIT + 1e-9 ? '#111' : '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.5, 'paint-order': 'stroke'
+        }, fmtForce(F) + (st.ratios[i] > RATIO_LIMIT + 1e-9 ? ' · FAILED' : '')));
+      }
+    }
   });
 
   joints.forEach((j, i) => {
@@ -612,9 +860,8 @@ function renderDrawing() {
     }));
   });
 
-  if (!document.body.classList.contains('build') || !cursor) return;
+  if (!isBuild() || !cursor) return;
   if (tool === 'add') {
-    // Ghost joint at the snapped cursor position
     gp.append(el('circle', { cx: cursor.x, cy: -cursor.y, r: 0.45, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 0.12 }));
     const s = selectedId !== null ? jointById(selectedId) : null;
     if (s && (s.x !== cursor.x || s.y !== cursor.y)) {
@@ -622,7 +869,7 @@ function renderDrawing() {
       gp.append(el('line', { x1: s.x, y1: -s.y, x2: cursor.x, y2: -cursor.y, stroke: 'var(--accent)', 'stroke-width': 0.3, 'stroke-dasharray': '0.8 0.6' }));
       const tx = Math.min(Math.max(cursor.x + 1, -6), 56), ty = -cursor.y - 1.2;
       gp.append(el('text', {
-        x: tx, y: ty, 'font-size': 1.3, fill: 'var(--accent)', 'font-weight': 600,
+        x: tx, y: ty, class: 'lbl', 'font-size': 1.3, fill: 'var(--accent)', 'font-weight': 600,
         stroke: '#fff', 'stroke-width': 0.45, 'paint-order': 'stroke'
       }, `${fmt(len, 1)} ft · $${fmt(COST_PER_FT * len)}`));
     }
@@ -638,16 +885,34 @@ function renderHint() {
   else h.textContent = 'Click an empty grid point to add a joint, or click a joint to start a member';
 }
 
+function renderTestHint() {
+  const h = $('test-hint'), v = VEHICLES[vehIdx];
+  if (!run) { h.textContent = 'Build a stable truss first.'; return; }
+  const msgs = {
+    ready: `Press Play to drive the ${v.name} across`,
+    running: `Driving the ${v.name}…`,
+    paused: `Paused. Press Play to continue or Step to move 0.5 ft`,
+    failed: `The ${v.name} broke the bridge. Edit the design in Build mode or try another vehicle`,
+    carried: `The ${v.name} made it across!`,
+    inspect: `Showing the ${v.name} placed at ${fmt(run.xf, 1)} ft (not a run). Press Play to start a run`
+  };
+  h.textContent = msgs[run.status];
+}
+
+function td(tr, v, cls) { const c = document.createElement('td'); c.textContent = v; if (cls) c.className = cls; tr.append(c); }
+
 function renderPanel() {
   const j = joints.length, m = members.length;
   $('count-j').textContent = j;
   $('count-m').textContent = m;
   const met = m + 3 === 2 * j;
   $('count-check').textContent = `${m + 3} ${met ? '=' : '≠'} ${2 * j} ${met ? '✓ met' : '✗ not met'}`;
-  const c = countCheck();
+  const stab = stability();
   const st = $('status');
-  st.textContent = c.text;
-  st.className = 'status ' + (c.ok ? 'ok' : 'bad');
+  st.textContent = stab.text;
+  st.className = 'status ' + (stab.ok ? 'ok' : 'bad');
+  $('btn-test').disabled = !stab.ok;
+  $('btn-test').title = stab.ok ? '' : 'Build a stable truss to test it: ' + stab.text;
 
   const cost = totalCost();
   $('cost-total').textContent = `$${fmt(cost)}`;
@@ -658,34 +923,87 @@ function renderPanel() {
   $('tool-delete').setAttribute('aria-pressed', tool === 'delete');
   $('btn-undo').disabled = undoStack.length === 0;
 
-  // Details tables (geometry now; loads and forces come with the solver)
+  // Test panel
+  const state = run ? run.state : null;
+  $('btn-play').textContent = run && run.status === 'running' ? '❚❚ Pause' : '▶ Play';
+  $('pos').textContent = run ? `${fmt(run.xf, 1)} ft` : '–';
+  $('ratio-now').textContent = state && m ? fmtRatio(Math.max(...state.ratios)) : '–';
+  if (state) {
+    const parts = [];
+    state.P.forEach((p, i) => { if (p > 0) parts.push(`${joints[i].x} ft: ${fmt(round10(p))} lb`); });
+    $('deck-loads').textContent = parts.length ? 'Deck joint loads: ' + parts.join(' · ') : 'No axles on the bridge.';
+  } else $('deck-loads').textContent = '';
+
+  const res = $('result');
+  res.replaceChildren();
+  if (run && run.status === 'failed') {
+    const f = run.failure, cap = f.F > 0 ? TENSION_CAPACITY : COMPRESSION_CAPACITY;
+    res.innerHTML = `<div class="failure"><strong>FAILED: ${memberName(f.k)}</strong>Force ${fmtForce(f.F)} exceeds the ${fmt(cap)} lb ${f.F > 0 ? 'tension' : 'compression'} capacity with the front axle at ${fmt(f.xf, 1)} ft.</div>`;
+  } else if (run && run.status === 'carried') {
+    res.innerHTML = `<div class="success"><strong>CARRIED</strong>The ${VEHICLES[vehIdx].name} crossed without any member going over capacity.</div>`;
+  } else if (run && run.status === 'inspect') {
+    const k = worstOver(state.ratios);
+    res.innerHTML = k >= 0
+      ? `<div class="failure"><strong>Over capacity at this position</strong>${memberName(k)}: ${fmtForce(state.forces[k])}. Placing a vehicle doesn't count as a run.</div>`
+      : `<div class="note">Placed at ${fmt(run.xf, 1)} ft. Every member is within capacity here. Placing a vehicle doesn't count as a run.</div>`;
+  }
+
+  // Scoreboard
+  $('score-rows').replaceChildren(...VEHICLES.map((v, i) => {
+    const tr = document.createElement('tr'), s = scores[i];
+    td(tr, v.name);
+    if (s.status === 'carried') td(tr, '✓ Carried', 'carried');
+    else if (s.status === 'failed') td(tr, `✗ Failed at ${fmt(s.xf, 1)} ft`, 'failed');
+    else td(tr, '– Not tried', 'untried');
+    return tr;
+  }));
+
+  // Details tables
+  const show = state && !isBuild();
   const num = id => joints.findIndex(q => q.id === id) + 1;
+  const upDown = R => `${fmt(round10(Math.abs(R)))} ${R >= 0 ? 'up' : 'down'}`;
   $('joint-rows').replaceChildren(...joints.map((q, i) => {
     const tr = document.createElement('tr');
-    const name = q.fixed && q.x === 0 ? `${i + 1} (pin)` : q.fixed && q.x === SPAN ? `${i + 1} (roller)` : `${i + 1}`;
-    [name, q.x, q.y, '–', '–'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+    const isPin = q.fixed && q.x === 0, isRoller = q.fixed && q.x === SPAN;
+    td(tr, isPin ? `${i + 1} (pin)` : isRoller ? `${i + 1} (roller)` : `${i + 1}`);
+    td(tr, q.x); td(tr, q.y);
+    td(tr, show ? fmt(round10(state.P[i])) : '–');
+    let reac = '–';
+    if (show && isPin) reac = `Rx ${fmt(round10(Math.abs(state.Rx)))}, Ry ${upDown(state.Ry0)}`;
+    if (show && isRoller) reac = `Ry ${upDown(state.Ry60)}`;
+    td(tr, reac);
     return tr;
   }));
   $('member-rows').replaceChildren(...members.map((mm, i) => {
     const tr = document.createElement('tr');
-    [i + 1, `${num(mm.a)}–${num(mm.b)}`, fmt(memberLength(mm), 1), '–', '–'].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+    td(tr, i + 1); td(tr, `${num(mm.a)}–${num(mm.b)}`); td(tr, fmt(memberLength(mm), 1));
+    td(tr, show ? fmtForce(state.forces[i]) : '–');
+    td(tr, show ? fmtRatio(state.ratios[i]) : '–', show && state.ratios[i] > RATIO_LIMIT + 1e-9 ? 'failed' : '');
     return tr;
   }));
+  $('details-note').textContent = show
+    ? `Values for the ${VEHICLES[vehIdx].name} with its front axle at ${fmt(run.xf, 1)} ft. Forces rounded to the nearest 10 lb; ratio = force / capacity.`
+    : 'Loads, reactions, and forces appear in Test mode.';
 }
 
 function render() {
   renderDrawing();
   renderHint();
+  renderTestHint();
   renderPanel();
 }
 
 // ===================== Wiring =====================
 function setMode(mode) {
+  if (mode === 'test' && !stability().ok) return;
+  if (mode === 'build' && run && run.status === 'running') { stopTimer(); run.status = 'paused'; }
   document.body.className = mode;
   $('btn-build').setAttribute('aria-pressed', mode === 'build');
   $('btn-test').setAttribute('aria-pressed', mode === 'test');
   selectedId = null;
   hover = null;
+  cursor = null;
+  if (mode === 'test' && !run) newRun();
   render();
 }
 function setTool(t) {
@@ -695,6 +1013,18 @@ function setTool(t) {
   render();
 }
 
+$('vehicle').replaceChildren(...VEHICLES.map((v, i) => {
+  const o = document.createElement('option');
+  o.value = i;
+  o.textContent = `${v.name} (${fmt(v.axles.reduce((s, a) => s + a.P, 0))} lb)`;
+  return o;
+}));
+$('vehicle').addEventListener('change', e => { vehIdx = +e.target.value; if (stability().ok) newRun(); render(); });
+$('speed').addEventListener('input', e => { speed = +e.target.value; $('speed-label').textContent = `Speed: ${speed.toFixed(1)}×`; });
+$('btn-play').addEventListener('click', playPause);
+$('btn-step').addEventListener('click', stepButton);
+$('btn-reset').addEventListener('click', () => { if (run) { newRun(); render(); } });
+$('btn-inspect').addEventListener('click', inspect);
 $('btn-build').addEventListener('click', () => setMode('build'));
 $('btn-test').addEventListener('click', () => setMode('test'));
 $('tool-add').addEventListener('click', () => setTool('add'));

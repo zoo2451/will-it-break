@@ -49,6 +49,7 @@ Rules while drawing:
 | Step | Button | Moves the vehicle one 0.5 ft step |
 | Speed | Slider | 0.5x to 4x, default 1x |
 | Reset | Button | Puts the vehicle back at the start |
+| Place vehicle | Number input and Place button in the details panel | Front axle position from 0 ft to 60 ft + vehicle length, in ft. Shows the forces with the vehicle at that one position, for checking by hand. It does not count as a run and does not change the scoreboard. |
 
 The drawing tools are hidden in Test mode. Test mode is only available when the truss is stable (see Calculations).
 
@@ -196,6 +197,8 @@ Method of sections, cut through the panel from x = 20 to 30 (left free body):
 
 Source: hand calculation above (statics and the method of sections).
 
+The semi's position for this check is x = 44 ft. During a run the semi fails before it gets there (see below), so the app checks this position with the Place vehicle control in the details panel.
+
 Driving all four vehicles across, this truss should carry the car and the dump truck and fail under the semi.
 
 | Check | Expected | App |
@@ -211,7 +214,9 @@ Driving all four vehicles across, this truss should carry the car and the dump t
 | Semi | Fails | |
 | Fire engine | Fails | |
 
-The reactions, member forces, cost, and the vehicle results were also checked with a separate NumPy method-of-joints script (not part of the app). Peak ratios over a full run: car 0.07, dump truck 0.76, semi 1.07, fire engine 1.17.
+The reactions, member forces, cost, and the vehicle results were also checked with a separate NumPy method-of-joints script (not part of the app). Peak ratios over a full run: car 0.07, dump truck 0.76, semi 1.07, fire engine 1.17. The same script shows where each failing run first stops, in 0.5 ft steps:
+- Semi: front axle at 42.5 ft, top chord from x = 20 to 30 ft at 75,800 lb C.
+- Fire engine: front axle at 36.0 ft, top chord from x = 10 to 20 ft at 76,300 lb C.
 
 ## Features
 Built only after the must-haves pass validation.
@@ -273,7 +278,7 @@ Build one stage at a time. Check each stage, then commit and push before startin
 - Test mode is off until the truss is stable.
 
 **Check:**
-- With the semi stepped to a front-axle position of x = 44 ft, the details tables match the hand calculation:
+- With the semi placed at a front-axle position of x = 44 ft (Place vehicle, in the details panel), the details tables match the hand calculation:
   - Reactions: 41,600 lb at x = 0 and 30,400 lb at x = 60.
   - Top chord: 80,000 lb C.
   - Bottom chord: 70,400 lb T.
