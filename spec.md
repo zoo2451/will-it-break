@@ -201,18 +201,27 @@ The semi's position for this check is x = 44 ft. During a run the semi fails bef
 
 Driving all four vehicles across, this truss should carry the car and the dump truck and fail under the semi.
 
-| Check | Expected | App |
-|---|---|---|
-| Reaction at x = 0 | 41,600 lb up | |
-| Reaction at x = 60 | 30,400 lb up | |
-| Top chord, panel 20-30 | 80,000 lb C | |
-| Bottom chord, panel 20-30 | 70,400 lb T | |
-| Diagonal, panel 20-30 | 13,580 lb T | |
-| Total cost | $29,485 | |
-| Car | Carried | |
-| Dump truck | Carried | |
-| Semi | Fails | |
-| Fire engine | Fails | |
+| Check | Expected | App | Match |
+|---|---|---|---|
+| Reaction at x = 0 | 41,600 lb up | 41,600 lb up (Rx = 0 lb) | ✓ |
+| Reaction at x = 60 | 30,400 lb up | 30,400 lb up | ✓ |
+| Top chord, panel 20-30 | 80,000 lb C | 80,000 lb C (member 8, ratio 1.07) | ✓ |
+| Bottom chord, panel 20-30 | 70,400 lb T | 70,400 lb T (member 3, ratio 0.78) | ✓ |
+| Diagonal, panel 20-30 | 13,580 lb T | 13,580 lb T (member 19, ratio 0.15) | ✓ |
+| Total cost | $29,485 | $29,485 | ✓ |
+| Car | Carried | Carried | ✓ |
+| Dump truck | Carried | Carried | ✓ |
+| Semi | Fails | Fails at 42.5 ft, top chord 20-30, 75,800 lb C | ✓ |
+| Fire engine | Fails | Fails at 36.0 ft, top chord 10-20, 76,300 lb C | ✓ |
+
+App values were read from the details panel and test panel on 2026-12-04, with the Sample Pratt truss loaded and the semi placed at x = 44 ft (Place vehicle). Joint loads in the app at that position also match the hand calculation: 12,800, 19,200, 32,000, 4,800, and 3,200 lb at x = 10, 20, 30, 40, and 50 ft. The vehicle results come from full runs in 0.5 ft steps.
+
+Stability messages were also checked on the Pratt truss:
+- Removing one diagonal gives "Unstable: add 1 more member."
+- Adding an extra member gives "Too many members for this solver: remove 1 member."
+- Moving the panel 10-20 diagonal into panel 20-30 (count still met) gives "Unstable: part of the truss can move."
+- A joint with one member gives "Joint at (30, 15) ft needs at least 2 members."
+- An empty site gives "Deck joint at x = 0 ft has no members."
 
 The reactions, member forces, cost, and the vehicle results were also checked with a separate NumPy method-of-joints script (not part of the app). Peak ratios over a full run: car 0.07, dump truck 0.76, semi 1.07, fire engine 1.17. The same script shows where each failing run first stops, in 0.5 ft steps:
 - Semi: front axle at 42.5 ft, top chord from x = 20 to 30 ft at 75,800 lb C.

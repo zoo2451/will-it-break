@@ -132,3 +132,12 @@ Tested in headless Edge with the Pratt truss and the semi placed at 44 ft:
 
 Fixed label overlaps found in a screenshot.
 **Files changed:** index.html, spec.md, prompts.md
+
+## 2026-12-04 21:08
+**Prompt:** (continuing "build the rest of the stages")
+
+**Summary:** Built Stage 4 (Validation and polish).
+- **Spec:** filled in the App column of the Validation table. Every row matches the hand calculation and the NumPy check, and the stability-message results are recorded.
+- **Polish:** load labels for close axles are merged (for example "2 × 17,000 lb") so they don't overlap; drawing labels are larger on phone-width screens; the "Next click:" prefix appears only in Build mode.
+- **Testing:** re-ran the full scripted test in headless Edge after the polish, and checked the screenshots on desktop and at a 390 px phone width.
+**Files changed:** index.html, spec.md, prompts.md

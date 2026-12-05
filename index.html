@@ -163,6 +163,11 @@
     .tables { grid-template-columns: 1fr; }
     header { padding: 10px 12px; }
   }
+  @media (max-width: 600px) {
+    /* Larger drawing labels on phones (SVG units are feet, so 1.9px here means 1.9 ft) */
+    svg.bridge .lbl { font-size: 1.9px; }
+    .legend { font-size: 0.8rem; }
+  }
 </style>
 </head>
 <body class="build">
@@ -208,7 +213,7 @@
       <rect x="-3" y="21" width="66" height="3" fill="#bcd6ea"/>
 
       <!-- Axis labels (ft) -->
-      <g font-size="1.3" fill="#5b6878" text-anchor="middle">
+      <g class="lbl" font-size="1.3" fill="#5b6878" text-anchor="middle">
         <text x="0" y="23.2">0 ft</text>
         <text x="10" y="23.2">10</text>
         <text x="20" y="23.2">20</text>
@@ -234,7 +239,7 @@
         <circle cx="58.9" cy="3.2" r="0.55"/>
         <circle cx="61.1" cy="3.2" r="0.55"/>
       </g>
-      <g font-size="1.1" fill="#5b6878" text-anchor="middle">
+      <g class="lbl" font-size="1.1" fill="#5b6878" text-anchor="middle">
         <text x="0" y="5">Pin</text>
         <text x="60" y="5.2">Roller</text>
       </g>
@@ -357,7 +362,8 @@ const STEP = 0.5;                   // ft, vehicle movement per step
 const STEPS_PER_SECOND = 8;         // steps per second at 1× speed (4 ft/s)
 const PICK_JOINT = 0.6;             // ft, a click this close to a joint selects it
 const PICK_MEMBER = 0.6;            // ft, a click this close to a member selects it (delete tool)
-const MESSAGE_MS = 3000;            // ms, how long a refusal message stays in the hint line
+const LABEL_GAP = 7;                // ft, axles closer than this share one load label in the drawing
+const MESSAGE_MS = 3000;           // ms, how long a refusal message stays in the hint line
 const UNDO_LIMIT = 200;             // number of undo steps kept
 
 // Axle loads P in lb; d in ft back from the front axle
@@ -806,7 +812,19 @@ function drawVehicle(g, v, xf) {
     g.append(el('circle', { cx: x, cy: -wheelR, r: wheelR, fill: '#1d2733' }));
     if (x < 0 || x > SPAN) return;                                  // no load arrow when off the bridge
     g.append(el('line', { x1: x, y1: -(top + 8.5), x2: x, y2: -(top + 0.6), stroke: '#1d2733', 'stroke-width': 0.18, 'marker-end': 'url(#arrow)' }));
-    g.append(el('text', { x: x, y: -(top + 9.1), class: 'lbl', 'font-size': 1.15, 'text-anchor': 'middle', 'font-weight': 600, fill: '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.4, 'paint-order': 'stroke' }, `${fmt(a.P)} lb`));
+  });
+  // Load labels: axles closer than LABEL_GAP share one label so the text doesn't overlap
+  const on = v.axles.map(a => ({ x: xf - a.d, P: a.P })).filter(a => a.x >= 0 && a.x <= SPAN).sort((p, q) => p.x - q.x);
+  const groups = [];
+  on.forEach(a => {
+    const last = groups[groups.length - 1];
+    if (last && a.x - last[last.length - 1].x < LABEL_GAP) last.push(a); else groups.push([a]);
+  });
+  groups.forEach(gr => {
+    const x = gr.reduce((s, a) => s + a.x, 0) / gr.length;
+    const same = gr.every(a => a.P === gr[0].P);
+    const text = gr.length === 1 ? `${fmt(gr[0].P)} lb` : same ? `${gr.length} × ${fmt(gr[0].P)} lb` : gr.map(a => fmt(a.P)).join(' + ') + ' lb';
+    g.append(el('text', { x: x, y: -(top + 9.1), class: 'lbl', 'font-size': 1.15, 'text-anchor': 'middle', 'font-weight': 600, fill: '#1d2733', stroke: '#fbfcfd', 'stroke-width': 0.4, 'paint-order': 'stroke' }, text));
   });
 }
 
